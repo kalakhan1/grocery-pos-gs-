@@ -1,0 +1,2659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grocery POS</title>
+  
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+    
+    body.dark {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273449;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --input-bg: #273449;
+    }
+    
+    body.light {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --input-bg: #ffffff;
+    }
+    
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+    
+    body[dir="rtl"] { font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Segoe UI', sans-serif; }
+    body[dir="rtl"] .sidebar { border-right: none; border-left: 1px solid var(--border); }
+    body[dir="rtl"] .cart-item { grid-template-columns: auto auto auto 1fr; }
+    body[dir="rtl"] .cart-item .ctotal { text-align: left; }
+    body[dir="rtl"] .cart-summary .row { flex-direction: row-reverse; }
+    body[dir="rtl"] .filter-bar { flex-direction: row-reverse; }
+    body[dir="rtl"] .nav-item { flex-direction: row-reverse; }
+    body[dir="rtl"] .brand { flex-direction: row-reverse; }
+    body[dir="rtl"] .tax-input-wrap { flex-direction: row-reverse; }
+    body[dir="rtl"] .money-input-wrap { flex-direction: row-reverse; }
+    body[dir="rtl"] .toast { border-left: 1px solid var(--border); border-right: 4px solid var(--primary); }
+    body[dir="rtl"] .toast.success { border-right-color: var(--success); }
+    body[dir="rtl"] .toast.error { border-right-color: var(--danger); }
+    body[dir="rtl"] .toast.warning { border-right-color: var(--warning); }
+    body[dir="rtl"] .error-item { border-left: 1px solid var(--border); border-right: 4px solid var(--danger); }
+    
+    .sidebar {
+      width: 240px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    
+    .brand { display: flex; align-items: center; gap: 10px; padding: 20px; border-bottom: 1px solid var(--border); }
+    .logo { font-size: 32px; }
+    .brand-name { font-weight: 700; font-size: 18px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    
+    nav { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+    
+    .nav-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+      border-radius: 8px; color: var(--muted); text-decoration: none;
+      cursor: pointer; transition: all 0.15s; font-size: 14px;
+      user-select: none;
+    }
+    .nav-item:hover { background: var(--panel-2); color: var(--text); }
+    .nav-item.active { background: var(--primary); color: white; }
+    
+    .sidebar-footer { padding: 14px; font-size: 11px; color: var(--muted); text-align: center; border-top: 1px solid var(--border); }
+    .quick-toggles { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
+    
+    .toggle-btn {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 14px;
+    }
+    .toggle-btn:hover { background: var(--primary); color: white; }
+    
+    .content { flex: 1; padding: 24px; overflow-x: auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+    
+    .view-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+    }
+    .view-header h1 { font-size: 24px; }
+    
+    .btn {
+      padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer;
+      font-size: 14px; font-weight: 500; transition: all 0.15s;
+      display: inline-block; text-decoration: none; text-align: center;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    
+    input, select, textarea {
+      background: var(--input-bg); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 8px; font-size: 14px; width: 100%; font-family: inherit;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    
+    .barcode-box { display: flex; gap: 8px; width: 100%; max-width: 500px; }
+    .barcode-box input { flex: 1; font-size: 16px; }
+    .barcode-box button { width: 48px; font-size: 16px; }
+    
+    .pos-grid { display: grid; grid-template-columns: 1fr 400px; gap: 20px; }
+    .pos-left { background: var(--panel); border-radius: 12px; padding: 16px; }
+    .pos-right { background: var(--panel); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; }
+    
+    .search-bar { margin-bottom: 12px; }
+    
+    .product-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px; max-height: 70vh; overflow-y: auto; padding: 4px;
+    }
+    
+    .product-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; cursor: pointer; transition: all 0.15s;
+    }
+    .product-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .product-card.out { opacity: 0.5; cursor: not-allowed; }
+    .product-card .pname { font-weight: 600; font-size: 13px; margin-bottom: 6px; min-height: 34px; }
+    .product-card .pprice { color: var(--success); font-weight: 700; font-size: 16px; }
+    .product-card .pstock { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .product-card .pstock.low { color: var(--warning); }
+    
+    .cart { flex: 1; overflow-y: auto; max-height: 40vh; margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; }
+    
+    .cart-item {
+      display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px;
+      padding: 10px; border-bottom: 1px solid var(--border); align-items: center; font-size: 13px;
+    }
+    .cart-item:last-child { border-bottom: none; }
+    .cart-item .cname { font-weight: 500; }
+    .cart-item .cprice { color: var(--muted); font-size: 11px; }
+    .cart-item input { width: 55px; padding: 4px 6px; font-size: 13px; text-align: center; }
+    .cart-item .ctotal { font-weight: 600; color: var(--success); min-width: 60px; text-align: right; }
+    .cart-item .cremove { background: var(--danger); color: white; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+    
+    .cart-summary { border-top: 1px solid var(--border); padding-top: 12px; }
+    .cart-summary .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; gap: 8px; }
+    .cart-summary .row input, .cart-summary .row select { width: 120px; padding: 6px 8px; }
+    .cart-summary .row.total { font-size: 18px; font-weight: 700; color: var(--success); padding-top: 8px; border-top: 1px dashed var(--border); }
+    
+    /* ===== TAX INPUT WITH % SUFFIX ===== */
+    .tax-input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      width: 120px;
+      transition: border-color 0.15s;
+    }
+    .tax-input-wrap:focus-within { border-color: var(--primary); }
+    .tax-input-wrap input {
+      border: none;
+      background: transparent;
+      width: 100%;
+      padding: 6px 8px;
+      text-align: right;
+      border-radius: 0;
+    }
+    .tax-input-wrap input:focus { outline: none; }
+    .tax-input-wrap .tax-suffix {
+      padding: 0 10px;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+      background: var(--panel-2);
+      border-left: 1px solid var(--border);
+      height: 100%;
+      display: flex;
+      align-items: center;
+      user-select: none;
+    }
+    
+    /* ===== MONEY INPUT WITH CURRENCY PREFIX ===== */
+    .money-input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      width: 140px;
+      transition: border-color 0.15s;
+    }
+    .money-input-wrap:focus-within { border-color: var(--primary); }
+    .money-input-wrap input {
+      border: none;
+      background: transparent;
+      width: 100%;
+      padding: 6px 8px;
+      text-align: right;
+      border-radius: 0;
+    }
+    .money-input-wrap input:focus { outline: none; }
+    .money-input-wrap .money-prefix {
+      padding: 0 8px;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      background: var(--panel-2);
+      border-right: 1px solid var(--border);
+      height: 100%;
+      display: flex;
+      align-items: center;
+      user-select: none;
+    }
+    
+    .cart-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .cart-actions .btn { flex: 1; padding: 14px; font-size: 15px; }
+    
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .stat-label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .stat-value { font-size: 28px; font-weight: 700; }
+    .stat-card.warn { border-color: var(--warning); }
+    .stat-card.warn .stat-value { color: var(--warning); }
+    
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+    .chart-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .chart-card h3 { font-size: 14px; margin-bottom: 14px; color: var(--muted); }
+    
+    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+    body[dir="rtl"] th, body[dir="rtl"] td { text-align: right; }
+    th { background: var(--panel-2); font-weight: 600; color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+    tr:hover td { background: rgba(59, 130, 246, 0.05); }
+    td .btn { margin-right: 4px; }
+    body[dir="rtl"] td .btn { margin-right: 0; margin-left: 4px; }
+    
+    .filter-bar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 16px; display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; }
+    .filter-group label { font-size: 12px; color: var(--muted); }
+    .filter-group input, .filter-group select { width: auto; min-width: 140px; }
+    
+    .sales-summary {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 16px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+    }
+    .sales-summary .sum-item { text-align: center; }
+    .sales-summary .sum-label { font-size: 11px; color: var(--muted); }
+    .sales-summary .sum-value { font-size: 20px; font-weight: 700; color: var(--success); }
+    
+    .admin-login-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 40px; max-width: 400px; margin: 40px auto; text-align: center;
+    }
+    .admin-login-box h3 { margin-bottom: 10px; }
+    .admin-login-box p { color: var(--muted); margin-bottom: 20px; font-size: 13px; }
+    .admin-login-box input { margin-bottom: 12px; }
+    
+    .admin-tabs {
+      display: flex; gap: 4px; margin-bottom: 20px; flex-wrap: wrap;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px;
+    }
+    .admin-tab {
+      padding: 10px 18px; background: transparent; border: none; color: var(--muted);
+      cursor: pointer; border-radius: 8px; font-size: 14px; transition: all 0.15s;
+    }
+    .admin-tab:hover { background: var(--panel-2); color: var(--text); }
+    .admin-tab.active { background: var(--primary); color: white; }
+    
+    .admin-panel { display: none; }
+    .admin-panel.active { display: block; }
+    
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+    }
+    .panel-header h3 { font-size: 18px; }
+    
+    .qr-scanner-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px; text-align: center;
+    }
+    .qr-actions { margin-top: 16px; display: flex; gap: 10px; justify-content: center; }
+    .qr-result {
+      margin-top: 16px; padding: 16px; background: var(--panel-2);
+      border-radius: 8px; text-align: left; display: none;
+    }
+    .qr-result.show { display: block; }
+    .qr-result .qr-product-name { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .qr-result .qr-product-info { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    
+    .qr-generate-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px; display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;
+    }
+    .qr-generate-box select { flex: 1; min-width: 200px; }
+    
+    .qr-output {
+      width: 100%; margin-top: 16px; padding: 20px; background: white;
+      border-radius: 8px; text-align: center; display: none;
+    }
+    .qr-output.show { display: block; }
+    .qr-output canvas, .qr-output img { max-width: 200px; margin: 0 auto; display: block; }
+    
+    .import-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .import-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .import-card h4 { margin-bottom: 8px; }
+    .import-card p { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+    
+    .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; margin-bottom: 20px; }
+    .settings-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .settings-card h3 { margin-bottom: 16px; font-size: 16px; }
+    .settings-card .form-row { margin-bottom: 12px; }
+    .settings-card label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .settings-actions { display: flex; justify-content: flex-end; }
+    
+    .backup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .backup-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .backup-card h3 { margin-bottom: 8px; }
+    .backup-card p { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+    .backup-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    
+    .order-info { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; font-size: 13px; color: var(--muted); }
+    
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center; }
+    .modal.open { display: flex; }
+    .modal-box { background: var(--panel); border-radius: 12px; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .close-btn { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+    .modal-body { padding: 20px; }
+    .modal-body .form-row { margin-bottom: 12px; }
+    .modal-body label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .modal-body .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .modal-foot { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+    
+    /* ===== TOAST NOTIFICATIONS ===== */
+    .toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    body[dir="rtl"] .toast-container { right: auto; left: 20px; }
+    .toast {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 12px 16px;
+      min-width: 250px;
+      max-width: 400px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      animation: slideIn 0.3s ease;
+      font-size: 13px;
+      pointer-events: auto;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.warning { border-left-color: var(--warning); }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    
+    /* ===== ERROR LOG SECTION ===== */
+    .error-count-badge {
+      background: var(--danger);
+      color: white;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .error-count-badge.zero { background: var(--success); }
+    .error-log-list { max-height: 400px; overflow-y: auto; }
+    .error-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--danger);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .error-item .error-time { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .error-item .error-type {
+      display: inline-block;
+      background: var(--danger);
+      color: white;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      margin-right: 6px;
+      text-transform: uppercase;
+    }
+    .error-item .error-msg { color: var(--text); word-break: break-word; margin-top: 4px; }
+    .error-item .error-stack {
+      color: var(--muted);
+      font-family: monospace;
+      font-size: 10px;
+      margin-top: 6px;
+      white-space: pre-wrap;
+      max-height: 80px;
+      overflow-y: auto;
+    }
+    .no-errors { text-align: center; padding: 30px; color: var(--success); font-size: 14px; }
+    
+    /* ===== LOADING SPINNER ===== */
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-overlay {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      color: var(--muted);
+      gap: 10px;
+    }
+    
+    #receiptPrintArea, #orderPrintArea, #salesReportPrintArea { display: none; }
+    
+    @page { size: 80mm auto; margin: 0; }
+    
+    @media print {
+      body * { visibility: hidden; }
+      .print-area, .print-area * { visibility: visible; }
+      .print-area {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        padding: 3mm;
+        font-family: 'Courier New', monospace;
+        color: black !important;
+        background: white !important;
+      }
+      .receipt { font-size: 11px; width: 74mm; margin: 0 auto; }
+      .receipt h2 { text-align: center; font-size: 14px; margin-bottom: 2px; }
+      .receipt .center { text-align: center; font-size: 10px; }
+      .receipt .line { border-top: 1px dashed #000; margin: 4px 0; }
+      .receipt table { width: 100%; border-collapse: collapse; }
+      .receipt td { padding: 1px 0; font-size: 10px; word-wrap: break-word; }
+      .receipt .total-row { font-weight: bold; font-size: 12px; }
+      .receipt-footer {
+        margin-top: 8px;
+        padding-top: 4px;
+        border-top: 1px dashed #000;
+        text-align: center;
+        font-size: 10px;
+        font-style: italic;
+      }
+      .modal-foot, .modal-head { display: none !important; }
+    }
+    
+    @media (max-width: 900px) {
+      .sidebar { width: 70px; }
+      .brand-name, .brand-sub, .nav-item span.nav-text { display: none; }
+      .pos-grid { grid-template-columns: 1fr; }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="dark">
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+  
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="logo">🛒</div>
+      <div>
+        <div class="brand-name" id="brandName">GroceryPOS</div>
+        <div class="brand-sub" data-i18n="brand_sub">Smart Retail</div>
+      </div>
+    </div>
+    
+    <nav id="mainNav">
+      <div class="nav-item active" data-view="pos">
+        <span>🧾</span><span class="nav-text" data-i18n="nav_pos">POS / Sales</span>
+      </div>
+      <div class="nav-item" data-view="dashboard">
+        <span>📊</span><span class="nav-text" data-i18n="nav_dashboard">Dashboard</span>
+      </div>
+      <div class="nav-item" data-view="products">
+        <span>📦</span><span class="nav-text" data-i18n="nav_products">Products</span>
+      </div>
+      <div class="nav-item" data-view="vendors">
+        <span>🏭</span><span class="nav-text" data-i18n="nav_vendors">Vendors</span>
+      </div>
+      <div class="nav-item" data-view="sales">
+        <span>📋</span><span class="nav-text" data-i18n="nav_sales">Sales History</span>
+      </div>
+      <div class="nav-item" data-view="admin">
+        <span>🔐</span><span class="nav-text" data-i18n="nav_admin">Admin</span>
+      </div>
+      <div class="nav-item" data-view="lowstock">
+        <span>⚠️</span><span class="nav-text" data-i18n="nav_lowstock">Low Stock</span>
+      </div>
+      <div class="nav-item" data-view="orders">
+        <span>📤</span><span class="nav-text" data-i18n="nav_orders">Orders</span>
+      </div>
+      <div class="nav-item" data-view="backup">
+        <span>💾</span><span class="nav-text" data-i18n="nav_backup">Backup</span>
+      </div>
+      <div class="nav-item" data-view="settings">
+        <span>⚙️</span><span class="nav-text" data-i18n="nav_settings">Settings</span>
+      </div>
+    </nav>
+    
+    <div class="sidebar-footer">
+      <div class="quick-toggles">
+        <button class="toggle-btn" id="themeToggle">🌙</button>
+        <button class="toggle-btn" id="langToggle">EN</button>
+      </div>
+      <div id="appFooterText">Powered by Grocery POS v2.0</div>
+    </div>
+  </div>
+  
+  <!-- CONTENT -->
+  <div class="content">
+    <!-- POS VIEW -->
+    <div class="view active" id="view-pos">
+      <div class="view-header">
+        <h1 data-i18n="pos_title">Point of Sale</h1>
+        <div class="barcode-box">
+          <input type="text" id="barcodeInput" data-i18n-ph="barcode_ph" placeholder="🔍 Scan or type barcode & press Enter">
+          <button class="btn btn-secondary" id="btnFocusBarcode">⌨️</button>
+          <button class="btn btn-secondary" id="btnQRScan">📱</button>
+        </div>
+      </div>
+      
+      <div class="pos-grid">
+        <div class="pos-left">
+          <input type="text" class="search-bar" id="productSearch" data-i18n-ph="search_ph" placeholder="Search products...">
+          <div class="product-grid" id="productGrid">
+            <div class="loading-overlay"><div class="loading"></div> Loading products...</div>
+          </div>
+        </div>
+        
+        <div class="pos-right">
+          <h3 data-i18n="current_sale">Current Sale</h3>
+          <div class="cart" id="cart"></div>
+          
+          <div class="cart-summary">
+            <div class="row">
+              <span data-i18n="subtotal">Subtotal</span>
+              <span id="sumSubtotal">RS-0.00</span>
+            </div>
+            <div class="row">
+              <span data-i18n="discount">Discount</span>
+              <div class="money-input-wrap">
+                <span class="money-prefix cur-label">RS-</span>
+                <input type="number" id="discountInput" value="0" step="0.01">
+              </div>
+            </div>
+            <div class="row">
+              <span data-i18n="tax">Tax</span>
+              <div class="tax-input-wrap">
+                <input type="number" id="taxInput" value="0" step="0.01" placeholder="0">
+                <span class="tax-suffix">%</span>
+              </div>
+            </div>
+            <div class="row">
+              <span data-i18n="payment">Payment</span>
+              <select id="paymentMethod">
+                <option value="cash">Cash</option>
+                <option value="card">Card</option>
+                <option value="mobile">Mobile</option>
+              </select>
+            </div>
+            <div class="row">
+              <span data-i18n="amount_paid">Amount Paid</span>
+              <div class="money-input-wrap">
+                <span class="money-prefix cur-label">RS-</span>
+                <input type="number" id="amountPaid" value="0" step="0.01">
+              </div>
+            </div>
+            <div class="row total">
+              <span data-i18n="grand_total">Grand Total</span>
+              <span id="sumTotal">RS-0.00</span>
+            </div>
+            <div class="row">
+              <span data-i18n="change">Change</span>
+              <span id="sumChange">RS-0.00</span>
+            </div>
+          </div>
+          
+          <div class="cart-actions">
+            <button class="btn btn-secondary" id="btnClearCart" data-i18n="clear">Clear</button>
+            <button class="btn btn-success" id="btnCheckout" data-i18n="checkout">💳 Checkout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- DASHBOARD VIEW -->
+    <div class="view" id="view-dashboard">
+      <div class="view-header">
+        <h1 data-i18n="dashboard_title">Dashboard</h1>
+      </div>
+      
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label" data-i18n="today_sales">Today's Sales</div>
+          <div class="stat-value" id="stTodaySales">RS-0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" data-i18n="today_orders">Today's Orders</div>
+          <div class="stat-value" id="stTodayCount">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" data-i18n="total_products">Total Products</div>
+          <div class="stat-value" id="stProducts">0</div>
+        </div>
+        <div class="stat-card warn">
+          <div class="stat-label" data-i18n="low_stock_items">Low Stock</div>
+          <div class="stat-value" id="stLowStock">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" data-i18n="vendors">Vendors</div>
+          <div class="stat-value" id="stVendors">0</div>
+        </div>
+      </div>
+      
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 data-i18n="sales_7days">Sales - Last 7 Days</h3>
+          <canvas id="chartSales"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3 data-i18n="top_5_products">Top 5 Products</h3>
+          <canvas id="chartTop"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3 data-i18n="revenue_category">Revenue by Category</h3>
+          <canvas id="chartCat"></canvas>
+        </div>
+      </div>
+    </div>
+    
+    <!-- PRODUCTS VIEW -->
+    <div class="view" id="view-products">
+      <div class="view-header">
+        <h1 data-i18n="products_title">Products</h1>
+        <button class="btn btn-primary" id="btnNewProduct" data-i18n="add_product">+ Add Product</button>
+      </div>
+      
+      <div class="table-wrap">
+        <table id="productsTable">
+          <thead>
+            <tr>
+              <th data-i18n="barcode">Barcode</th>
+              <th data-i18n="name">Name</th>
+              <th data-i18n="category">Category</th>
+              <th data-i18n="vendor">Vendor</th>
+              <th data-i18n="cost">Cost</th>
+              <th data-i18n="price">Price</th>
+              <th data-i18n="stock">Stock</th>
+              <th data-i18n="unit">Unit</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- VENDORS VIEW -->
+    <div class="view" id="view-vendors">
+      <div class="view-header">
+        <h1 data-i18n="vendors_title">Vendors</h1>
+        <button class="btn btn-primary" id="btnNewVendor" data-i18n="add_vendor">+ Add Vendor</button>
+      </div>
+      
+      <div class="table-wrap">
+        <table id="vendorsTable">
+          <thead>
+            <tr>
+              <th data-i18n="name">Name</th>
+              <th data-i18n="contact">Contact</th>
+              <th data-i18n="email">Email</th>
+              <th data-i18n="address">Address</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- SALES VIEW -->
+    <div class="view" id="view-sales">
+      <div class="view-header">
+        <h1 data-i18n="sales_title">Sales History</h1>
+        <button class="btn btn-primary" onclick="printSalesReport()" data-i18n="print_report">🖨 Print Report</button>
+      </div>
+      
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label data-i18n="quick_filter">Filter:</label>
+          <select id="salesPeriod">
+            <option value="" data-i18n="all">All</option>
+            <option value="hour">Last Hour</option>
+            <option value="day">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+            <option value="year">This Year</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btnApplyFilter" data-i18n="apply">Apply</button>
+      </div>
+      
+      <div class="sales-summary" id="salesSummary"></div>
+      
+      <div class="table-wrap">
+        <table id="salesTable">
+          <thead>
+            <tr>
+              <th data-i18n="invoice">Invoice</th>
+              <th data-i18n="date">Date</th>
+              <th data-i18n="items">Items</th>
+              <th data-i18n="total">Total</th>
+              <th data-i18n="discount">Discount</th>
+              <th data-i18n="tax">Tax</th>
+              <th data-i18n="grand">Grand</th>
+              <th data-i18n="payment">Payment</th>
+              <th data-i18n="action">Action</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- ADMIN VIEW -->
+    <div class="view" id="view-admin">
+      <div class="view-header">
+        <h1 data-i18n="nav_admin">🔐 Admin Panel</h1>
+        <button class="btn btn-secondary" id="btnAdminLogout" style="display:none;">🚪 Logout</button>
+      </div>
+      
+      <div class="admin-login-box" id="adminLoginBox">
+        <h3>Admin Login</h3>
+        <p>Enter password to continue</p>
+        <input type="password" id="adminPasswordInput" placeholder="Password">
+        <button class="btn btn-primary" id="btnAdminLogin">Login</button>
+      </div>
+      
+      <div id="adminContent" style="display:none;">
+        <div class="admin-tabs">
+          <div class="admin-tab active" data-tab="admin-sales">Sales Management</div>
+          <div class="admin-tab" data-tab="admin-qr">QR Scanner</div>
+          <div class="admin-tab" data-tab="admin-import">Import Data</div>
+        </div>
+        
+        <div class="admin-panel active" id="panel-admin-sales">
+          <div class="panel-header">
+            <h3>📋 Sales Management</h3>
+          </div>
+          <div class="table-wrap">
+            <table id="adminSalesTable">
+              <thead>
+                <tr>
+                  <th>Invoice</th>
+                  <th>Date</th>
+                  <th>Items</th>
+                  <th>Grand Total</th>
+                  <th>Payment</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        
+        <div class="admin-panel" id="panel-admin-qr">
+          <div class="panel-header">
+            <h3>📱 QR / Barcode Scanner</h3>
+          </div>
+          <div class="qr-scanner-box">
+            <div id="qr-reader"></div>
+            <div class="qr-actions">
+              <button class="btn btn-primary" id="btnStartQRScan">Start Scanner</button>
+              <button class="btn btn-danger" id="btnStopQRScan" style="display:none;">Stop Scanner</button>
+            </div>
+            <div class="qr-result" id="qr-result"></div>
+          </div>
+          
+          <div class="panel-header" style="margin-top:24px;">
+            <h3>🏷️ Generate QR Codes</h3>
+          </div>
+          <div class="qr-generate-box">
+            <select id="qrProductSelect"></select>
+            <button class="btn btn-primary" id="btnGenerateQR">Generate QR</button>
+          </div>
+          <div class="qr-output" id="qr-output"></div>
+        </div>
+        
+        <div class="admin-panel" id="panel-admin-import">
+          <div class="panel-header">
+            <h3>⬆️ Import Data</h3>
+          </div>
+          <div class="import-grid">
+            <div class="import-card">
+              <h4>📦 Import Products CSV</h4>
+              <p>Upload CSV file with product data</p>
+              <input type="file" id="adminImportProductsFile" accept=".csv">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- LOW STOCK VIEW -->
+    <div class="view" id="view-lowstock">
+      <div class="view-header">
+        <h1 data-i18n="nav_lowstock">⚠️ Low Stock</h1>
+      </div>
+      <div class="table-wrap">
+        <table id="lowStockTable">
+          <thead>
+            <tr>
+              <th data-i18n="barcode">Barcode</th>
+              <th data-i18n="name">Name</th>
+              <th data-i18n="category">Category</th>
+              <th data-i18n="vendor">Vendor</th>
+              <th data-i18n="stock">Stock</th>
+              <th>Threshold</th>
+              <th data-i18n="action">Action</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- ORDERS VIEW -->
+    <div class="view" id="view-orders">
+      <div class="view-header">
+        <h1 data-i18n="nav_orders">📤 Order List</h1>
+        <button class="btn btn-primary" onclick="printOrderList()" data-i18n="print_report">🖨 Print</button>
+      </div>
+      <div class="order-info" id="orderInfo"></div>
+      <div class="table-wrap">
+        <table id="ordersTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th data-i18n="product">Product</th>
+              <th data-i18n="barcode">Barcode</th>
+              <th data-i18n="current_stock">Stock</th>
+              <th>Threshold</th>
+              <th data-i18n="order_qty">Order Qty</th>
+              <th data-i18n="vendor">Vendor</th>
+              <th data-i18n="vendor_contact">Contact</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- BACKUP VIEW -->
+    <div class="view" id="view-backup">
+      <div class="view-header">
+        <h1 data-i18n="nav_backup">💾 Backup</h1>
+      </div>
+      <div class="backup-grid">
+        <div class="backup-card">
+          <h3>📦 Products</h3>
+          <p>Export all products to CSV</p>
+          <div class="backup-actions">
+            <button class="btn btn-primary" onclick="exportProductsCSV()">⬇ Export CSV</button>
+          </div>
+        </div>
+        <div class="backup-card">
+          <h3>🧾 Sales</h3>
+          <p>Export all sales to CSV</p>
+          <div class="backup-actions">
+            <button class="btn btn-primary" onclick="exportSalesCSV()">⬇ Export CSV</button>
+          </div>
+        </div>
+        <div class="backup-card">
+          <h3>🗄️ Database</h3>
+          <p>Open the Google Sheet directly</p>
+          <div class="backup-actions">
+            <button class="btn btn-primary" onclick="openDatabase()">🔗 Open Sheet</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SETTINGS VIEW -->
+    <div class="view" id="view-settings">
+      <div class="view-header">
+        <h1 data-i18n="nav_settings">⚙️ Settings</h1>
+      </div>
+      
+      <div class="settings-grid">
+        <div class="settings-card">
+          <h3>🏪 Store Information</h3>
+          <div class="form-row">
+            <label data-i18n="store_name">Store Name</label>
+            <input id="set_store_name" type="text">
+          </div>
+          <div class="form-row">
+            <label>Address</label>
+            <input id="set_store_address" type="text">
+          </div>
+          <div class="form-row">
+            <label data-i18n="phone">Phone</label>
+            <input id="set_store_phone" type="text">
+          </div>
+          <div class="form-row">
+            <label>Currency Symbol</label>
+            <input id="set_currency" type="text" value="RS-">
+          </div>
+        </div>
+        
+        <div class="settings-card">
+          <h3>🎨 Appearance</h3>
+          <div class="form-row">
+            <label>Theme</label>
+            <select id="set_theme">
+              <option value="dark">🌙 Dark</option>
+              <option value="light">☀️ Light</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Language</label>
+            <select id="set_language">
+              <option value="en">English</option>
+              <option value="ur">اردو (Urdu)</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="settings-card">
+          <h3>🔐 Admin Password</h3>
+          <div class="form-row">
+            <label>New Password (empty = remove)</label>
+            <input id="set_admin_password" type="password">
+          </div>
+          <div class="form-row">
+            <label>Confirm Password</label>
+            <input id="set_admin_password_confirm" type="password">
+          </div>
+        </div>
+        
+        <div class="settings-card">
+          <h3>📝 Custom Footers</h3>
+          <div class="form-row">
+            <label>Receipt Footer</label>
+            <textarea id="set_receipt_footer" rows="2"></textarea>
+          </div>
+          <div class="form-row">
+            <label>App Footer</label>
+            <input id="set_app_footer" type="text">
+          </div>
+        </div>
+      </div>
+      
+      <div class="settings-actions" style="margin-bottom:20px;">
+        <button class="btn btn-primary" id="btnSaveSettings">💾 Save Settings</button>
+      </div>
+      
+      <!-- PERFORMANCE & CACHE SECTION -->
+      <div class="settings-card" style="margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <h3 style="margin:0;">🧹 Performance & Cache</h3>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-sm btn-primary" id="btnCleanCache">🧹 Clean Cache</button>
+            <button class="btn btn-sm btn-secondary" id="btnRefreshCacheStatus">🔄 Refresh</button>
+          </div>
+        </div>
+        
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding:16px;background:var(--panel-2);border-radius:8px;">
+          <div>
+            <div style="font-size:11px;color:var(--muted);">Cached Items</div>
+            <div style="font-size:18px;font-weight:700;" id="cacheItemsCount">-</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);">Cache TTL</div>
+            <div style="font-size:14px;font-weight:600;" id="cacheTTL">5 minutes</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);">Last Refresh</div>
+            <div style="font-size:14px;font-weight:600;" id="cacheLastRefresh">-</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);">Status</div>
+            <div style="font-size:14px;font-weight:600;color:var(--success);" id="cacheStatus">✅ Active</div>
+          </div>
+        </div>
+        
+        <div style="margin-top:12px;padding:12px;background:var(--panel-2);border-radius:8px;font-size:12px;color:var(--muted);">
+          <b>💡 Tip:</b> Cache automatically refresh hota hai jab data change hota hai. Manual clean sirf tab karein jab app slow lage.
+        </div>
+      </div>
+      
+      <!-- ERROR LOG SECTION -->
+      <div class="settings-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <h3 style="margin:0;">🐛 Error Log <span class="error-count-badge" id="errorCountBadge">0</span></h3>
+          <button class="btn btn-sm btn-danger" id="btnClearErrors">🗑 Clear Log</button>
+        </div>
+        <div class="error-log-list" id="errorLogList">
+          <div class="no-errors">✅ No errors recorded</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- MODAL -->
+  <div class="modal" id="modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">Title</h3>
+        <button class="close-btn" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" id="modalSave">Save</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- QR SCAN MODAL -->
+  <div class="modal" id="qrScanModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>📱 Scan QR</h3>
+        <button class="close-btn" onclick="closePosQRScanner()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pos-qr-reader"></div>
+        <p id="pos-qr-status" style="text-align:center;margin-top:10px;color:var(--muted);"></p>
+      </div>
+    </div>
+  </div>
+  
+  <!-- SALE COMPLETE MODAL -->
+  <div class="modal" id="saleCompleteModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>✅ Sale Completed!</h3>
+        <button class="close-btn" onclick="closeSalePopup()">✕</button>
+      </div>
+      <div class="modal-body" id="saleCompleteBody"></div>
+      <div class="modal-foot">
+        <button class="btn btn-danger" id="btnDeleteSale">🗑 Delete</button>
+        <button class="btn btn-secondary" id="btnEditSale">✏️ Edit</button>
+        <button class="btn btn-primary" id="btnReprintReceipt">🖨 Print</button>
+        <button class="btn btn-success" onclick="closeSalePopup()">✓ Done</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- PRINT AREAS -->
+  <div id="receiptPrintArea"></div>
+  <div id="orderPrintArea"></div>
+  <div id="salesReportPrintArea"></div>
+  
+  <script>
+    // ============================================
+    // TRANSLATIONS
+    // ============================================
+    const translations = {
+      en: {
+        brand_sub: 'Smart Retail', nav_pos: 'POS / Sales', nav_dashboard: 'Dashboard', nav_products: 'Products',
+        nav_vendors: 'Vendors', nav_sales: 'Sales History', nav_admin: 'Admin', nav_lowstock: 'Low Stock',
+        nav_orders: 'Orders', nav_backup: 'Backup', nav_settings: 'Settings',
+        pos_title: 'Point of Sale', barcode_ph: '🔍 Scan or type barcode & press Enter',
+        search_ph: 'Search products...', current_sale: 'Current Sale',
+        subtotal: 'Subtotal', discount: 'Discount', tax: 'Tax', grand_total: 'Grand Total', payment: 'Payment',
+        amount_paid: 'Amount Paid', change: 'Change', clear: 'Clear', checkout: 'Checkout',
+        dashboard_title: 'Dashboard', today_sales: "Today's Sales", today_orders: "Today's Orders",
+        total_products: 'Total Products', low_stock_items: 'Low Stock', vendors: 'Vendors',
+        sales_7days: 'Sales - Last 7 Days', top_5_products: 'Top 5 Products', revenue_category: 'Revenue by Category',
+        products_title: 'Products', add_product: 'Add Product',
+        barcode: 'Barcode', name: 'Name', category: 'Category', vendor: 'Vendor',
+        cost: 'Cost', price: 'Price', stock: 'Stock', unit: 'Unit', actions: 'Actions',
+        vendors_title: 'Vendors', add_vendor: 'Add Vendor',
+        contact: 'Contact', email: 'Email', address: 'Address',
+        sales_title: 'Sales History', print_report: 'Print Report', quick_filter: 'Filter:', all: 'All',
+        apply: 'Apply', invoice: 'Invoice', date: 'Date', items: 'Items', total: 'Total', grand: 'Grand', action: 'Action',
+        lowstock_title: '⚠️ Low Stock', orders_title: '📤 Order List',
+        product: 'Product', current_stock: 'Stock', order_qty: 'Order Qty', vendor_contact: 'Contact',
+        store_name: 'Store Name', phone: 'Phone',
+        out_of_stock: 'Out of stock!', not_enough_stock: 'Not enough stock',
+        cart_empty: 'Cart is empty', sale_completed: '✅ Sale completed!',
+        confirm_clear: 'Clear cart?', confirm_delete: 'Delete this item?',
+        confirm_delete_sale: 'Delete sale? Stock will be restored.',
+        enter_qty: 'Enter quantity:', product_not_found: 'Product not found',
+        name_required: 'Name and price required', name_req: 'Name required',
+        no_sales: 'No sales yet', all_stock_ok: '✅ All stock OK',
+        no_products: 'No products', no_low_stock: 'No low stock',
+        settings_saved: '✅ Settings saved!', no_items: 'Add at least one item',
+        password_mismatch: '❌ Passwords do not match!', invalid_password: '❌ Invalid password!',
+        edit: 'Edit', delete: 'Delete', view: 'View', save: 'Save',
+        threshold: 'Low Stock Threshold'
+      },
+      ur: {
+        brand_sub: 'سمارٹ ریٹیل', nav_pos: 'پوز', nav_dashboard: 'ڈیش بورڈ', nav_products: 'پروڈکٹس',
+        nav_vendors: 'وینڈرز', nav_sales: 'سیلز', nav_admin: 'ایڈمن', nav_lowstock: 'کم اسٹاک',
+        nav_orders: 'آرڈرز', nav_backup: 'بیک اپ', nav_settings: 'سیٹنگز',
+        pos_title: 'پوائنٹ آف سیل', barcode_ph: '🔍 بارکوڈ اسکین',
+        search_ph: 'تلاش...', current_sale: 'موجودہ سیل',
+        subtotal: 'ذیلی کل', discount: 'ڈسکاؤنٹ', tax: 'ٹیکس', grand_total: 'کل رقم', payment: 'ادائیگی',
+        amount_paid: 'ادا رقم', change: 'واپسی', clear: 'صاف', checkout: 'چیک آؤٹ',
+        dashboard_title: 'ڈیش بورڈ', today_sales: 'آج کی سیلز', today_orders: 'آج کے آرڈرز',
+        total_products: 'کل پروڈکٹس', low_stock_items: 'کم اسٹاک', vendors: 'وینڈرز',
+        sales_7days: 'سیلز - 7 دن', top_5_products: 'ٹاپ 5', revenue_category: 'کیٹیگری آمدنی',
+        products_title: 'پروڈکٹس', add_product: 'شامل',
+        barcode: 'بارکوڈ', name: 'نام', category: 'کیٹیگری', vendor: 'وینڈر',
+        cost: 'لاگت', price: 'قیمت', stock: 'اسٹاک', unit: 'یونٹ', actions: 'عمل',
+        vendors_title: 'وینڈرز', add_vendor: 'شامل',
+        contact: 'رابطہ', email: 'ای میل', address: 'پتہ',
+        sales_title: 'سیلز', print_report: 'پرنٹ', quick_filter: 'فلٹر:', all: 'سب',
+        apply: 'لاگو', invoice: 'انوائس', date: 'تاریخ', items: 'آئٹمز', total: 'کل', grand: 'کل رقم', action: 'عمل',
+        lowstock_title: '⚠️ کم اسٹاک', orders_title: '📤 آرڈر',
+        product: 'پروڈکٹ', current_stock: 'اسٹاک', order_qty: 'مقدار', vendor_contact: 'رابطہ',
+        store_name: 'اسٹور نام', phone: 'فون',
+        out_of_stock: 'ختم!', not_enough_stock: 'کافی نہیں',
+        cart_empty: 'کارٹ خالی', sale_completed: '✅ مکمل!',
+        confirm_clear: 'صاف؟', confirm_delete: 'ڈیلیٹ؟',
+        confirm_delete_sale: 'ڈیلیٹ؟ اسٹاک بحال',
+        enter_qty: 'مقدار:', product_not_found: 'نہیں ملی',
+        name_required: 'نام ضروری', name_req: 'نام ضروری',
+        no_sales: 'کوئی نہیں', all_stock_ok: '✅ ٹھیک',
+        no_products: 'کوئی نہیں', no_low_stock: 'کوئی نہیں',
+        settings_saved: '✅ محفوظ!', no_items: 'آئٹم شامل',
+        password_mismatch: '❌ مماثل نہیں!', invalid_password: '❌ غلط!',
+        edit: 'ترمیم', delete: 'ڈیلیٹ', view: 'دیکھیں', save: 'محفوظ',
+        threshold: 'کم اسٹاک حد'
+      }
+    };
+    
+    // ============================================
+    // STATE
+    // ============================================
+    let state = {
+      products: [], vendors: [], categories: [], cart: [], charts: {},
+      settings: {
+        store_name: 'GROCERY POS', store_address: '', store_phone: '',
+        currency_symbol: 'RS-', theme: 'dark', language: 'en', has_password: false,
+        receipt_footer: 'Thank you for your purchase!',
+        app_footer: 'Powered by Grocery POS v2.0'
+      },
+      currentSalesFilter: { period: '' },
+      adminAuthenticated: false,
+      posQRScanner: null, adminQRScanner: null,
+      errorLog: [],
+      cache: {
+        products: null,
+        vendors: null,
+        categories: null,
+        lastRefresh: null
+      }
+    };
+    
+    const CUR = () => state.settings.currency_symbol || 'RS-';
+    const money = (n) => CUR() + Number(n || 0).toFixed(2);
+    const t = (key) => translations[state.settings.language]?.[key] || translations.en[key] || key;
+    
+    // ============================================
+    // GOOGLE SCRIPT RUN WRAPPER (Promise-based)
+    // ============================================
+    function gsRun(funcName, ...args) {
+      return new Promise((resolve, reject) => {
+        try {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(err => {
+              const errMsg = (err && err.message) ? err.message : String(err);
+              logError('API', `${funcName}: ${errMsg}`, err && err.stack);
+              reject(new Error(errMsg));
+            })
+            [funcName](...args);
+        } catch (e) {
+          logError('Client', `${funcName}: ${e.message}`, e.stack);
+          reject(e);
+        }
+      });
+    }
+    
+    // ============================================
+    // ERROR LOGGING SYSTEM
+    // ============================================
+    function logError(type, message, stack) {
+      const entry = {
+        timestamp: new Date().toISOString(),
+        type: type,
+        message: message,
+        stack: stack || ''
+      };
+      state.errorLog.unshift(entry);
+      if (state.errorLog.length > 100) state.errorLog.pop();
+      
+      // Save to backend silently
+      try {
+        google.script.run
+          .withFailureHandler(() => {})
+          .logError(type, message, stack || '');
+      } catch (e) {}
+      
+      updateErrorLogUI();
+      console.error(`[${type}] ${message}`, stack || '');
+    }
+    
+    function updateErrorLogUI() {
+      const badge = document.getElementById('errorCountBadge');
+      const list = document.getElementById('errorLogList');
+      if (!badge || !list) return;
+      
+      badge.textContent = state.errorLog.length;
+      badge.className = 'error-count-badge' + (state.errorLog.length === 0 ? ' zero' : '');
+      
+      if (state.errorLog.length === 0) {
+        list.innerHTML = '<div class="no-errors">✅ No errors recorded</div>';
+        return;
+      }
+      
+      list.innerHTML = state.errorLog.map(e => `
+        <div class="error-item">
+          <div class="error-time">${new Date(e.timestamp).toLocaleString()}</div>
+          <div><span class="error-type">${escapeHtml(e.type)}</span> <b>${escapeHtml(e.message)}</b></div>
+          ${e.stack ? `<div class="error-stack">${escapeHtml(e.stack)}</div>` : ''}
+        </div>
+      `).join('');
+    }
+    
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+    
+    async function loadErrorLog() {
+      try {
+        const errors = await gsRun('getErrorLog');
+        state.errorLog = errors || [];
+        updateErrorLogUI();
+      } catch (e) {
+        console.error('Failed to load error log:', e);
+      }
+    }
+    
+    // ============================================
+    // TOAST NOTIFICATIONS
+    // ============================================
+    function showToast(message, type = 'info', duration = 3000) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        toast.style.transition = 'all 0.3s';
+        setTimeout(() => toast.remove(), 300);
+      }, duration);
+    }
+    
+    // ============================================
+    // CACHE MANAGEMENT
+    // ============================================
+    function updateCacheStats() {
+      const cachedItems = (state.cache.products ? 1 : 0) + (state.cache.vendors ? 1 : 0) + (state.cache.categories ? 1 : 0);
+      document.getElementById('cacheItemsCount').textContent = `${cachedItems} / 3`;
+      document.getElementById('cacheTTL').textContent = 'Client-side';
+      document.getElementById('cacheLastRefresh').textContent = state.cache.lastRefresh ? new Date(state.cache.lastRefresh).toLocaleTimeString() : '-';
+      document.getElementById('cacheStatus').textContent = cachedItems > 0 ? '✅ Active' : '⚠️ Empty';
+      document.getElementById('cacheStatus').style.color = cachedItems > 0 ? 'var(--success)' : 'var(--warning)';
+    }
+    
+    function clearClientCache() {
+      state.cache = { products: null, vendors: null, categories: null, lastRefresh: null };
+      updateCacheStats();
+    }
+    
+    // ============================================
+    // LANGUAGE & THEME
+    // ============================================
+    function applyLanguage() {
+      const lang = state.settings.language;
+      const dir = lang === 'ur' ? 'rtl' : 'ltr';
+      document.documentElement.setAttribute('lang', lang);
+      document.documentElement.setAttribute('dir', dir);
+      document.body.setAttribute('dir', dir);
+      document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.getAttribute('data-i18n')));
+      document.querySelectorAll('[data-i18n-ph]').forEach(el => el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))));
+      document.querySelectorAll('.cur-label').forEach(el => el.textContent = CUR());
+      document.getElementById('langToggle').textContent = lang === 'ur' ? 'اردو' : 'EN';
+      document.getElementById('brandName').textContent = state.settings.store_name || 'GroceryPOS';
+      document.title = (state.settings.store_name || 'Grocery POS') + ' - POS';
+      const footer = document.getElementById('appFooterText');
+      if (footer) footer.textContent = state.settings.app_footer || '';
+    }
+    
+    function applyTheme() {
+      document.body.classList.remove('dark', 'light');
+      document.body.classList.add(state.settings.theme || 'dark');
+      document.getElementById('themeToggle').textContent = state.settings.theme === 'light' ? '☀️' : '🌙';
+    }
+    
+    // ============================================
+    // NAVIGATION
+    // ============================================
+    function setupNavigation() {
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const view = this.dataset.view;
+          if (!view) return;
+          
+          document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+          document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+          this.classList.add('active');
+          document.getElementById('view-' + view).classList.add('active');
+          loadView(view);
+        });
+      });
+    }
+    
+    function loadView(view) {
+      const map = {
+        pos: loadPOS, dashboard: loadDashboard, products: loadProducts,
+        vendors: loadVendors, sales: loadSales, admin: loadAdmin,
+        lowstock: loadLowStock, orders: loadOrders, settings: loadSettings,
+        backup: loadBackup
+      };
+      if (map[view]) {
+        try {
+          map[view]();
+        } catch (e) {
+          logError('ViewLoad', `${view}: ${e.message}`, e.stack);
+          showToast('Error loading view: ' + e.message, 'error');
+        }
+      }
+    }
+    
+    // ============================================
+    // SETTINGS
+    // ============================================
+    async function loadSettingsFromServer() {
+      try {
+        const s = await gsRun('getSettings');
+        state.settings = { ...state.settings, ...s };
+        applyTheme();
+        applyLanguage();
+      } catch (e) {
+        logError('Settings', 'Failed to load settings: ' + e.message, e.stack);
+        showToast('Failed to load settings', 'error');
+      }
+    }
+    
+    function loadSettings() {
+      document.getElementById('set_store_name').value = state.settings.store_name || '';
+      document.getElementById('set_store_address').value = state.settings.store_address || '';
+      document.getElementById('set_store_phone').value = state.settings.store_phone || '';
+      document.getElementById('set_currency').value = state.settings.currency_symbol || 'RS-';
+      document.getElementById('set_theme').value = state.settings.theme || 'dark';
+      document.getElementById('set_language').value = state.settings.language || 'en';
+      document.getElementById('set_admin_password').value = '';
+      document.getElementById('set_admin_password_confirm').value = '';
+      document.getElementById('set_receipt_footer').value = state.settings.receipt_footer || '';
+      document.getElementById('set_app_footer').value = state.settings.app_footer || '';
+      loadErrorLog();
+      updateCacheStats();
+    }
+    
+    document.getElementById('btnSaveSettings').addEventListener('click', async () => {
+      const pwd = document.getElementById('set_admin_password').value;
+      const pwd2 = document.getElementById('set_admin_password_confirm').value;
+      if (pwd !== pwd2) return showToast(t('password_mismatch'), 'error');
+      
+      const newSettings = {
+        store_name: document.getElementById('set_store_name').value.trim() || 'GROCERY POS',
+        store_address: document.getElementById('set_store_address').value.trim(),
+        store_phone: document.getElementById('set_store_phone').value.trim(),
+        currency_symbol: document.getElementById('set_currency').value.trim() || 'RS-',
+        theme: document.getElementById('set_theme').value,
+        language: document.getElementById('set_language').value,
+        receipt_footer: document.getElementById('set_receipt_footer').value.trim(),
+        app_footer: document.getElementById('set_app_footer').value.trim()
+      };
+      
+      if (pwd) newSettings.admin_password = pwd;
+      
+      try {
+        await gsRun('saveSettings', newSettings);
+        state.settings = { ...state.settings, ...newSettings };
+        state.settings.has_password = pwd && pwd.length > 0;
+        applyTheme();
+        applyLanguage();
+        showToast(t('settings_saved'), 'success');
+      } catch (e) {
+        logError('Settings', 'Save failed: ' + e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    });
+    
+    document.getElementById('btnClearErrors').addEventListener('click', async () => {
+      if (!confirm('Clear all error logs?')) return;
+      try {
+        await gsRun('clearErrorLog');
+        state.errorLog = [];
+        updateErrorLogUI();
+        showToast('Error log cleared', 'success');
+      } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+      }
+    });
+    
+    document.getElementById('btnCleanCache').addEventListener('click', () => {
+      if (!confirm('Clean all cached data? App temporarily slow ho sakta hai.')) return;
+      clearClientCache();
+      showToast('✅ Cache cleaned successfully!', 'success');
+    });
+    
+    document.getElementById('btnRefreshCacheStatus').addEventListener('click', () => {
+      updateCacheStats();
+      showToast('🔄 Stats refreshed', 'info', 1500);
+    });
+    
+    document.getElementById('themeToggle').addEventListener('click', async () => {
+      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      try {
+        await gsRun('saveSettings', { theme: state.settings.theme });
+      } catch (e) { logError('Theme', e.message, e.stack); }
+    });
+    
+    document.getElementById('langToggle').addEventListener('click', async () => {
+      state.settings.language = state.settings.language === 'en' ? 'ur' : 'en';
+      applyLanguage();
+      try {
+        await gsRun('saveSettings', { language: state.settings.language });
+      } catch (e) { logError('Language', e.message, e.stack); }
+    });
+    
+    // ============================================
+    // POS
+    // ============================================
+    async function loadPOS() {
+      try {
+        const [products, vendors, categories] = await Promise.all([
+          gsRun('getProducts'),
+          gsRun('getVendors'),
+          gsRun('getCategories')
+        ]);
+        state.products = products || [];
+        state.vendors = vendors || [];
+        state.categories = categories || [];
+        state.cache.products = state.products;
+        state.cache.vendors = state.vendors;
+        state.cache.categories = state.categories;
+        state.cache.lastRefresh = Date.now();
+        updateCacheStats();
+        renderProductGrid();
+      } catch (e) {
+        logError('POS', 'Load failed: ' + e.message, e.stack);
+        document.getElementById('productGrid').innerHTML = `<p style="color:var(--danger);padding:20px;">❌ Error: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+    
+    function renderProductGrid(filter = '') {
+      const grid = document.getElementById('productGrid');
+      const f = filter.toLowerCase();
+      const list = state.products.filter(p => !f || p.name.toLowerCase().includes(f) || (p.barcode && p.barcode.toString().includes(f)));
+      
+      if (!list.length) {
+        grid.innerHTML = `<p style="color:var(--muted);padding:20px;">${t('no_products')}</p>`;
+        return;
+      }
+      
+      grid.innerHTML = list.map(p => `
+        <div class="product-card ${p.stock <= 0 ? 'out' : ''}" data-id="${p.id}">
+          <div class="pname">${escapeHtml(p.name)}</div>
+          <div class="pprice">${money(p.selling_price)}</div>
+          <div class="pstock ${p.stock <= p.low_stock_threshold ? 'low' : ''}">${t('stock')}: ${p.stock} ${p.unit}</div>
+        </div>
+      `).join('');
+      
+      grid.querySelectorAll('.product-card').forEach(card => {
+        card.addEventListener('click', () => {
+          if (card.classList.contains('out')) return showToast(t('out_of_stock'), 'warning');
+          addToCart(parseInt(card.dataset.id));
+        });
+      });
+    }
+    
+    document.getElementById('productSearch').addEventListener('input', e => renderProductGrid(e.target.value));
+    
+    const barcodeInput = document.getElementById('barcodeInput');
+    barcodeInput.addEventListener('keydown', async e => {
+      if (e.key === 'Enter') {
+        const code = barcodeInput.value.trim();
+        if (!code) return;
+        try {
+          const product = await gsRun('getProductByBarcode', code);
+          if (product) {
+            addToCart(product.id);
+            barcodeInput.value = '';
+          } else {
+            showToast(t('product_not_found') + ': ' + code, 'warning');
+          }
+        } catch (err) {
+          logError('Barcode', err.message, err.stack);
+          showToast('Error: ' + err.message, 'error');
+        }
+      }
+    });
+    
+    document.getElementById('btnFocusBarcode').addEventListener('click', () => barcodeInput.focus());
+    document.getElementById('btnQRScan').addEventListener('click', openPosQRScanner);
+    
+    async function openPosQRScanner() {
+      document.getElementById('qrScanModal').classList.add('open');
+      document.getElementById('pos-qr-status').textContent = 'Scanning...';
+      try {
+        state.posQRScanner = new Html5Qrcode("pos-qr-reader");
+        await state.posQRScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          async (text) => {
+            try {
+              const product = await gsRun('getProductByBarcode', text);
+              if (product) {
+                addToCart(product.id);
+                document.getElementById('pos-qr-status').textContent = '✅ ' + product.name;
+                setTimeout(() => closePosQRScanner(), 800);
+              } else {
+                document.getElementById('pos-qr-status').textContent = '❌ ' + t('product_not_found');
+              }
+            } catch (err) {
+              logError('QRScan', err.message, err.stack);
+            }
+          }, () => {}
+        );
+      } catch (e) {
+        logError('QRScanner', e.message, e.stack);
+        document.getElementById('pos-qr-status').textContent = '❌ ' + e.message;
+      }
+    }
+    
+    window.closePosQRScanner = async function() {
+      if (state.posQRScanner) { try { await state.posQRScanner.stop(); } catch (e) {} state.posQRScanner = null; }
+      document.getElementById('qrScanModal').classList.remove('open');
+    };
+    
+    function addToCart(productId) {
+      const product = state.products.find(p => p.id == productId);
+      if (!product) return;
+      const existing = state.cart.find(c => c.product_id == productId);
+      if (existing) {
+        if (existing.quantity + 1 > product.stock) return showToast(t('not_enough_stock'), 'warning');
+        existing.quantity++;
+      } else {
+        state.cart.push({ product_id: product.id, name: product.name, price: product.selling_price, quantity: 1, maxStock: product.stock });
+      }
+      renderCart();
+    }
+    
+    function renderCart() {
+      const cart = document.getElementById('cart');
+      if (!state.cart.length) {
+        cart.innerHTML = `<p style="padding:20px;text-align:center;color:var(--muted);">${t('cart_empty')}</p>`;
+      } else {
+        cart.innerHTML = state.cart.map((it, i) => `
+          <div class="cart-item">
+            <div>
+              <div class="cname">${escapeHtml(it.name)}</div>
+              <div class="cprice">${money(it.price)} × ${it.quantity}</div>
+            </div>
+            <input type="number" value="${it.quantity}" min="1" max="${it.maxStock}" data-idx="${i}" class="qty-input" />
+            <div class="ctotal">${money(it.price * it.quantity)}</div>
+            <button class="cremove" data-idx="${i}">✕</button>
+          </div>
+        `).join('');
+        
+        cart.querySelectorAll('.qty-input').forEach(inp => {
+          inp.addEventListener('change', e => {
+            const idx = parseInt(e.target.dataset.idx);
+            state.cart[idx].quantity = Math.max(1, Math.min(parseInt(e.target.value) || 1, state.cart[idx].maxStock));
+            renderCart();
+          });
+        });
+        cart.querySelectorAll('.cremove').forEach(btn => {
+          btn.addEventListener('click', e => { state.cart.splice(parseInt(e.target.dataset.idx), 1); renderCart(); });
+        });
+      }
+      updateTotals();
+    }
+    
+    function updateTotals() {
+      const subtotal = state.cart.reduce((s, it) => s + it.price * it.quantity, 0);
+      const discount = parseFloat(document.getElementById('discountInput').value) || 0;
+      const taxRate = parseFloat(document.getElementById('taxInput').value) || 0;
+      const tax = subtotal * taxRate / 100;
+      const grand = subtotal - discount + tax;
+      const paid = parseFloat(document.getElementById('amountPaid').value) || 0;
+      document.getElementById('sumSubtotal').textContent = money(subtotal);
+      document.getElementById('sumTotal').textContent = money(grand);
+      document.getElementById('sumChange').textContent = money(paid - grand);
+    }
+    
+    ['discountInput', 'taxInput', 'amountPaid'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateTotals);
+    });
+    
+    document.getElementById('btnClearCart').addEventListener('click', () => {
+      if (state.cart.length && !confirm(t('confirm_clear'))) return;
+      state.cart = []; renderCart();
+    });
+    
+    document.getElementById('btnCheckout').addEventListener('click', async () => {
+      if (!state.cart.length) return showToast(t('cart_empty'), 'warning');
+      const subtotal = state.cart.reduce((s, it) => s + it.price * it.quantity, 0);
+      const discount = parseFloat(document.getElementById('discountInput').value) || 0;
+      const taxRate = parseFloat(document.getElementById('taxInput').value) || 0;
+      const payment_method = document.getElementById('paymentMethod').value;
+      const amount_paid = parseFloat(document.getElementById('amountPaid').value) || 0;
+      const grand = subtotal - discount + (subtotal * taxRate / 100);
+      
+      if (amount_paid < grand && !confirm(`${t('amount_paid')} < ${t('grand_total')}. Continue?`)) return;
+      
+      try {
+        const sale = await gsRun('createSale', {
+          items: state.cart.map(it => ({ product_id: it.product_id, quantity: it.quantity, price: it.price })),
+          discount, taxRate, payment_method, amount_paid
+        });
+        
+        state.cart = [];
+        document.getElementById('discountInput').value = 0;
+        document.getElementById('taxInput').value = 0;
+        document.getElementById('amountPaid').value = 0;
+        renderCart();
+        await loadPOS();
+        showSaleCompletePopup(sale);
+      } catch (e) {
+        logError('Checkout', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    });
+    
+    function printReceipt(sale) {
+      const area = document.getElementById('receiptPrintArea');
+      const d = new Date();
+      const itemsHtml = sale.items.map(it => `
+        <tr><td>${escapeHtml(it.name || it.product_name || 'Item')}</td>
+        <td style="text-align:center">${it.quantity}</td>
+        <td style="text-align:right">${money(it.price)}</td>
+        <td style="text-align:right">${money(it.price * it.quantity)}</td></tr>
+      `).join('');
+      const footer = state.settings.receipt_footer || 'Thank you!';
+      area.className = 'print-area';
+      area.innerHTML = `
+        <div class="receipt">
+          <h2>${escapeHtml(state.settings.store_name)}</h2>
+          <div class="center">${escapeHtml(state.settings.store_address)}<br>Tel: ${escapeHtml(state.settings.store_phone)}</div>
+          <div class="line"></div>
+          <div>${t('invoice')}: <b>${escapeHtml(sale.invoice_no)}</b></div>
+          <div>${t('date')}: ${d.toLocaleString()}</div>
+          <div>${t('payment')}: ${(sale.payment_method || 'cash').toUpperCase()}</div>
+          <div class="line"></div>
+          <table><tr><th style="text-align:left">Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>${itemsHtml}</table>
+          <div class="line"></div>
+          <table>
+            <tr><td>${t('subtotal')}</td><td style="text-align:right">${money(sale.subtotal || sale.total)}</td></tr>
+            <tr><td>${t('discount')}</td><td style="text-align:right">-${money(sale.discount)}</td></tr>
+            <tr><td>${t('tax')}</td><td style="text-align:right">${money(sale.tax)}</td></tr>
+            <tr class="total-row"><td>${t('grand_total')}</td><td style="text-align:right">${money(sale.grand_total)}</td></tr>
+            <tr><td>${t('amount_paid')}</td><td style="text-align:right">${money(sale.amount_paid)}</td></tr>
+            <tr><td>${t('change')}</td><td style="text-align:right">${money(sale.change || sale.change_amount)}</td></tr>
+          </table>
+          <div class="line"></div>
+          <div class="receipt-footer">${escapeHtml(footer)}</div>
+        </div>`;
+      window.print();
+    }
+    
+    let currentSaleForPopup = null;
+    function showSaleCompletePopup(sale) {
+      currentSaleForPopup = sale;
+      const body = document.getElementById('saleCompleteBody');
+      const d = new Date();
+      const footer = state.settings.receipt_footer || 'Thank you!';
+      const itemsHtml = sale.items.map(it => `
+        <tr><td>${escapeHtml(it.name || 'Item')}</td>
+        <td style="text-align:center">${it.quantity}</td>
+        <td style="text-align:right">${money(it.price)}</td>
+        <td style="text-align:right">${money(it.price * it.quantity)}</td></tr>
+      `).join('');
+      body.innerHTML = `
+        <div style="background:white;color:black;padding:20px;border-radius:8px;font-family:'Courier New',monospace;font-size:12px;">
+          <h2 style="text-align:center;font-size:18px;margin-bottom:4px;">${escapeHtml(state.settings.store_name)}</h2>
+          <div style="text-align:center;font-size:11px;margin-bottom:8px;">${escapeHtml(state.settings.store_address)}<br/>Tel: ${escapeHtml(state.settings.store_phone)}</div>
+          <div style="border-top:1px dashed #000;margin:8px 0;"></div>
+          <div><b>Invoice:</b> ${escapeHtml(sale.invoice_no)}</div>
+          <div><b>Date:</b> ${d.toLocaleString()}</div>
+          <div><b>Payment:</b> ${(sale.payment_method || 'cash').toUpperCase()}</div>
+          <div style="border-top:1px dashed #000;margin:8px 0;"></div>
+          <table style="width:100%;border-collapse:collapse;">
+            <tr style="font-weight:bold;"><td>Item</td><td style="text-align:center">Qty</td><td style="text-align:right">Price</td><td style="text-align:right">Total</td></tr>
+            ${itemsHtml}
+          </table>
+          <div style="border-top:1px dashed #000;margin:8px 0;"></div>
+          <table style="width:100%;">
+            <tr><td>Subtotal</td><td style="text-align:right">${money(sale.subtotal)}</td></tr>
+            <tr><td>Discount</td><td style="text-align:right">-${money(sale.discount)}</td></tr>
+            <tr><td>Tax</td><td style="text-align:right">${money(sale.tax)}</td></tr>
+            <tr style="font-weight:bold;font-size:14px;"><td>TOTAL</td><td style="text-align:right">${money(sale.grand_total)}</td></tr>
+            <tr><td>Paid</td><td style="text-align:right">${money(sale.amount_paid)}</td></tr>
+            <tr><td>Change</td><td style="text-align:right">${money(sale.change)}</td></tr>
+          </table>
+          <div style="border-top:1px dashed #000;margin:8px 0;"></div>
+          <div style="text-align:center;font-style:italic;margin-top:8px;">${escapeHtml(footer)}</div>
+        </div>`;
+      document.getElementById('saleCompleteModal').classList.add('open');
+      document.getElementById('btnReprintReceipt').onclick = () => printReceipt(sale);
+      document.getElementById('btnEditSale').onclick = () => { closeSalePopup(); adminEditSale(sale.id); };
+      document.getElementById('btnDeleteSale').onclick = async () => {
+        if (!confirm('Delete this sale? Stock will be restored.')) return;
+        try {
+          await gsRun('deleteSale', sale.id);
+          closeSalePopup();
+          showToast('✅ Sale deleted. Stock restored.', 'success');
+          await loadPOS();
+        } catch (e) {
+          logError('DeleteSale', e.message, e.stack);
+          showToast('Error: ' + e.message, 'error');
+        }
+      };
+    }
+    
+    window.closeSalePopup = function() {
+      document.getElementById('saleCompleteModal').classList.remove('open');
+      currentSaleForPopup = null;
+    };
+    
+    // ============================================
+    // DASHBOARD
+    // ============================================
+    async function loadDashboard() {
+      try {
+        const data = await gsRun('getDashboardAnalytics');
+        document.getElementById('stTodaySales').textContent = money(data.todaySales);
+        document.getElementById('stTodayCount').textContent = data.todayCount;
+        document.getElementById('stProducts').textContent = data.totalProducts;
+        document.getElementById('stLowStock').textContent = data.lowStock;
+        document.getElementById('stVendors').textContent = data.totalVendors;
+        
+        renderChart('chartSales', 'line', {
+          labels: data.last7.map(d => d.day.slice(5)),
+          datasets: [{ label: t('sales_7days'), data: data.last7.map(d => d.total), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, tension: 0.3 }]
+        });
+        renderChart('chartTop', 'bar', {
+          labels: data.topProducts.map(p => p.name.length > 15 ? p.name.slice(0, 15) + '…' : p.name),
+          datasets: [{ label: t('top_5_products'), data: data.topProducts.map(p => p.revenue), backgroundColor: '#10b981' }]
+        });
+        renderChart('chartCat', 'doughnut', {
+          labels: data.categories.map(c => c.name),
+          datasets: [{ data: data.categories.map(c => c.revenue), backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'] }]
+        });
+      } catch (e) {
+        logError('Dashboard', e.message, e.stack);
+        showToast('Error loading dashboard: ' + e.message, 'error');
+      }
+    }
+    
+    function renderChart(id, type, data) {
+      try {
+        if (state.charts[id]) state.charts[id].destroy();
+        const ctx = document.getElementById(id);
+        if (!ctx) return;
+        const tc = state.settings.theme === 'light' ? '#0f172a' : '#e2e8f0';
+        const mc = state.settings.theme === 'light' ? '#64748b' : '#94a3b8';
+        const gc = state.settings.theme === 'light' ? '#e2e8f0' : '#334155';
+        state.charts[id] = new Chart(ctx, {
+          type, data,
+          options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: tc } }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + money(ctx.parsed.y ?? ctx.parsed) } } },
+            scales: type === 'doughnut' ? {} : {
+              x: { ticks: { color: mc }, grid: { color: gc } },
+              y: { ticks: { color: mc, callback: (v) => CUR() + v }, grid: { color: gc } }
+            }
+          }
+        });
+      } catch (e) {
+        logError('Chart', `${id}: ${e.message}`, e.stack);
+      }
+    }
+    
+    // ============================================
+    // PRODUCTS
+    // ============================================
+    async function loadProducts() {
+      try {
+        const [products, vendors, categories] = await Promise.all([
+          gsRun('getProducts'), gsRun('getVendors'), gsRun('getCategories')
+        ]);
+        state.products = products || [];
+        state.vendors = vendors || [];
+        state.categories = categories || [];
+        
+        document.querySelector('#productsTable tbody').innerHTML = state.products.map(p => `
+          <tr>
+            <td><code>${escapeHtml(p.barcode || '-')}</code></td>
+            <td>${escapeHtml(p.name)}</td>
+            <td>${escapeHtml(p.category_name || '-')}</td>
+            <td>${escapeHtml(p.vendor_name || '-')}</td>
+            <td>${money(p.cost_price)}</td>
+            <td>${money(p.selling_price)}</td>
+            <td style="${p.stock <= p.low_stock_threshold ? 'color:var(--warning);font-weight:600' : ''}">${p.stock}</td>
+            <td>${escapeHtml(p.unit)}</td>
+            <td>
+              <button class="btn btn-sm btn-secondary" onclick="editProduct(${p.id})">${t('edit')}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteProduct(${p.id})">✕</button>
+            </td>
+          </tr>
+        `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:30px;">${t('no_products')}</td></tr>`;
+      } catch (e) {
+        logError('Products', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    }
+    
+    document.getElementById('btnNewProduct').addEventListener('click', () => editProduct(null));
+    
+    window.editProduct = function(id) {
+      const p = id ? state.products.find(x => x.id == id) : { barcode: '', name: '', category_id: '', vendor_id: '', cost_price: 0, selling_price: 0, stock: 0, unit: 'pcs', low_stock_threshold: 10 };
+      openModal(id ? t('edit') : t('add_product'), `
+        <div class="form-row"><label>${t('barcode')}</label><input id="f_barcode" value="${escapeHtml(p.barcode || '')}"/></div>
+        <div class="form-row"><label>${t('name')} *</label><input id="f_name" value="${escapeHtml(p.name || '')}"/></div>
+        <div class="form-grid">
+          <div class="form-row"><label>${t('category')}</label>
+            <select id="f_category"><option value="">--</option>${state.categories.map(c => `<option value="${c.id}" ${p.category_id == c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>
+          </div>
+          <div class="form-row"><label>${t('vendor')}</label>
+            <select id="f_vendor"><option value="">--</option>${state.vendors.map(v => `<option value="${v.id}" ${p.vendor_id == v.id ? 'selected' : ''}>${escapeHtml(v.name)}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row"><label>${t('cost')}</label><input type="number" step="0.01" id="f_cost" value="${p.cost_price}"/></div>
+          <div class="form-row"><label>${t('price')} *</label><input type="number" step="0.01" id="f_price" value="${p.selling_price}"/></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row"><label>${t('stock')}</label><input type="number" id="f_stock" value="${p.stock}"/></div>
+          <div class="form-row"><label>${t('unit')}</label><input id="f_unit" value="${escapeHtml(p.unit)}"/></div>
+        </div>
+        <div class="form-row"><label>${t('threshold')}</label><input type="number" id="f_threshold" value="${p.low_stock_threshold}"/></div>
+      `, async () => {
+        const body = {
+          barcode: document.getElementById('f_barcode').value.trim(),
+          name: document.getElementById('f_name').value.trim(),
+          category_id: document.getElementById('f_category').value || null,
+          vendor_id: document.getElementById('f_vendor').value || null,
+          cost_price: parseFloat(document.getElementById('f_cost').value) || 0,
+          selling_price: parseFloat(document.getElementById('f_price').value),
+          stock: parseInt(document.getElementById('f_stock').value) || 0,
+          unit: document.getElementById('f_unit').value || 'pcs',
+          low_stock_threshold: parseInt(document.getElementById('f_threshold').value) || 10
+        };
+        if (!body.name || !body.selling_price) return showToast(t('name_required'), 'warning');
+        try {
+          if (id) await gsRun('updateProduct', id, body);
+          else await gsRun('addProduct', body);
+          closeModal(); loadProducts();
+          showToast('✅ Saved', 'success');
+        } catch (e) {
+          logError('Product', e.message, e.stack);
+          showToast('Error: ' + e.message, 'error');
+        }
+      });
+    };
+    
+    window.deleteProduct = async function(id) {
+      if (!confirm(t('confirm_delete'))) return;
+      try {
+        await gsRun('deleteProduct', id);
+        loadProducts();
+        showToast('✅ Deleted', 'success');
+      } catch (e) {
+        logError('DeleteProduct', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    // ============================================
+    // VENDORS
+    // ============================================
+    async function loadVendors() {
+      try {
+        state.vendors = await gsRun('getVendors') || [];
+        document.querySelector('#vendorsTable tbody').innerHTML = state.vendors.map(v => `
+          <tr>
+            <td>${escapeHtml(v.name)}</td>
+            <td>${escapeHtml(v.contact || '-')}</td>
+            <td>${escapeHtml(v.email || '-')}</td>
+            <td>${escapeHtml(v.address || '-')}</td>
+            <td>
+              <button class="btn btn-sm btn-secondary" onclick="editVendor(${v.id})">${t('edit')}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteVendor(${v.id})">✕</button>
+            </td>
+          </tr>
+        `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px;">No vendors</td></tr>`;
+      } catch (e) {
+        logError('Vendors', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    }
+    
+    document.getElementById('btnNewVendor').addEventListener('click', () => editVendor(null));
+    
+    window.editVendor = function(id) {
+      const v = id ? state.vendors.find(x => x.id == id) : { name: '', contact: '', email: '', address: '' };
+      openModal(id ? t('edit') : t('add_vendor'), `
+        <div class="form-row"><label>${t('name')} *</label><input id="v_name" value="${escapeHtml(v.name)}"/></div>
+        <div class="form-row"><label>${t('contact')}</label><input id="v_contact" value="${escapeHtml(v.contact || '')}"/></div>
+        <div class="form-row"><label>${t('email')}</label><input id="v_email" value="${escapeHtml(v.email || '')}"/></div>
+        <div class="form-row"><label>${t('address')}</label><input id="v_address" value="${escapeHtml(v.address || '')}"/></div>
+      `, async () => {
+        const body = {
+          name: document.getElementById('v_name').value.trim(),
+          contact: document.getElementById('v_contact').value.trim(),
+          email: document.getElementById('v_email').value.trim(),
+          address: document.getElementById('v_address').value.trim()
+        };
+        if (!body.name) return showToast(t('name_req'), 'warning');
+        try {
+          if (id) await gsRun('updateVendor', id, body);
+          else await gsRun('addVendor', body);
+          closeModal(); loadVendors();
+          showToast('✅ Saved', 'success');
+        } catch (e) {
+          logError('Vendor', e.message, e.stack);
+          showToast('Error: ' + e.message, 'error');
+        }
+      });
+    };
+    
+    window.deleteVendor = async function(id) {
+      if (!confirm(t('confirm_delete'))) return;
+      try {
+        await gsRun('deleteVendor', id);
+        loadVendors();
+        showToast('✅ Deleted', 'success');
+      } catch (e) {
+        logError('DeleteVendor', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    // ============================================
+    // SALES
+    // ============================================
+    document.getElementById('btnApplyFilter').addEventListener('click', () => {
+      state.currentSalesFilter = { period: document.getElementById('salesPeriod').value };
+      loadSales();
+    });
+    
+    async function loadSales() {
+      try {
+        const filters = {};
+        if (state.currentSalesFilter.period) filters.period = state.currentSalesFilter.period;
+        const sales = await gsRun('getSales', filters) || [];
+        
+        const totalSales = sales.reduce((s, x) => s + Number(x.grand_total), 0);
+        const totalDiscount = sales.reduce((s, x) => s + Number(x.discount), 0);
+        const totalTax = sales.reduce((s, x) => s + Number(x.tax), 0);
+        
+        document.getElementById('salesSummary').innerHTML = `
+          <div class="sum-item"><div class="sum-label">Orders</div><div class="sum-value">${sales.length}</div></div>
+          <div class="sum-item"><div class="sum-label">Total Sales</div><div class="sum-value">${money(totalSales)}</div></div>
+          <div class="sum-item"><div class="sum-label">${t('discount')}</div><div class="sum-value" style="color:var(--warning)">${money(totalDiscount)}</div></div>
+          <div class="sum-item"><div class="sum-label">${t('tax')}</div><div class="sum-value">${money(totalTax)}</div></div>
+        `;
+        
+        document.querySelector('#salesTable tbody').innerHTML = sales.map(s => `
+          <tr>
+            <td><code>${escapeHtml(s.invoice_no)}</code></td>
+            <td>${new Date(s.created_at).toLocaleString()}</td>
+            <td>${s.item_count}</td>
+            <td>${money(s.total)}</td>
+            <td>${money(s.discount)}</td>
+            <td>${money(s.tax)}</td>
+            <td><b>${money(s.grand_total)}</b></td>
+            <td>${escapeHtml(s.payment_method)}</td>
+            <td><button class="btn btn-sm btn-secondary" onclick="viewSale(${s.id})">${t('view')}</button></td>
+          </tr>
+        `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:30px;">${t('no_sales')}</td></tr>`;
+      } catch (e) {
+        logError('Sales', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    }
+    
+    window.viewSale = async function(id) {
+      try {
+        const s = await gsRun('getSaleById', id);
+        openModal(t('invoice') + ' ' + s.invoice_no, `
+          <p><b>${t('date')}:</b> ${new Date(s.created_at).toLocaleString()}</p>
+          <p><b>${t('payment')}:</b> ${escapeHtml(s.payment_method)}</p>
+          <hr style="margin:10px 0;border-color:var(--border)"/>
+          <table style="width:100%;font-size:13px;">
+            <tr><th>${t('product')}</th><th>Qty</th><th>${t('price')}</th><th>${t('total')}</th></tr>
+            ${s.items.map(it => `<tr><td>${escapeHtml(it.product_name)}</td><td>${it.quantity}</td><td>${money(it.price)}</td><td>${money(it.total)}</td></tr>`).join('')}
+          </table>
+          <hr style="margin:10px 0;border-color:var(--border)"/>
+          <p>${t('subtotal')}: ${money(s.total)}</p>
+          <p>${t('discount')}: -${money(s.discount)}</p>
+          <p>${t('tax')}: ${money(s.tax)}</p>
+          <p><b style="font-size:16px;color:var(--success)">${t('grand_total')}: ${money(s.grand_total)}</b></p>
+          <p>${t('amount_paid')}: ${money(s.amount_paid)} | ${t('change')}: ${money(s.change_amount)}</p>
+        `, () => {
+          printReceipt({
+            invoice_no: s.invoice_no,
+            items: s.items.map(it => ({ name: it.product_name, quantity: it.quantity, price: it.price })),
+            subtotal: s.total, discount: s.discount, tax: s.tax, grand_total: s.grand_total,
+            payment_method: s.payment_method, amount_paid: s.amount_paid, change: s.change_amount
+          });
+          closeModal();
+        }, '🖨 Print');
+      } catch (e) {
+        logError('ViewSale', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    window.printSalesReport = function() {
+      const rows = Array.from(document.querySelectorAll('#salesTable tbody tr')).map(tr =>
+        Array.from(tr.querySelectorAll('td')).map(c => c.textContent.trim())
+      );
+      const summary = document.getElementById('salesSummary').textContent;
+      const period = document.getElementById('salesPeriod').value || t('all');
+      const area = document.getElementById('salesReportPrintArea');
+      area.className = 'print-area';
+      area.innerHTML = `
+        <div class="sales-report">
+          <h2>${escapeHtml(state.settings.store_name)} - Sales Report</h2>
+          <div class="meta">Period: ${escapeHtml(period)} | Generated: ${new Date().toLocaleString()}</div>
+          <table>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Items</th><th>Total</th><th>Discount</th><th>Tax</th><th>Grand</th><th>Payment</th></tr></thead>
+            <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>
+          <div class="summary">${escapeHtml(summary)}</div>
+        </div>`;
+      window.print();
+    };
+    
+    // ============================================
+    // ADMIN
+    // ============================================
+    async function loadAdmin() {
+      if (!state.settings.has_password) state.adminAuthenticated = true;
+      updateAdminUI();
+      if (state.adminAuthenticated) { loadAdminSales(); loadQRProductList(); }
+    }
+    
+    function updateAdminUI() {
+      document.getElementById('adminLoginBox').style.display = state.adminAuthenticated ? 'none' : 'block';
+      document.getElementById('adminContent').style.display = state.adminAuthenticated ? 'block' : 'none';
+      document.getElementById('btnAdminLogout').style.display = state.adminAuthenticated && state.settings.has_password ? 'inline-block' : 'none';
+    }
+    
+    document.getElementById('btnAdminLogin').addEventListener('click', async () => {
+      const pwd = document.getElementById('adminPasswordInput').value;
+      try {
+        const r = await gsRun('verifyAdminPassword', pwd);
+        if (r.ok) {
+          state.adminAuthenticated = true;
+          document.getElementById('adminPasswordInput').value = '';
+          updateAdminUI();
+          loadAdminSales();
+          loadQRProductList();
+        }
+      } catch (e) {
+        logError('AdminLogin', e.message, e.stack);
+        showToast(t('invalid_password'), 'error');
+      }
+    });
+    
+    document.getElementById('btnAdminLogout').addEventListener('click', () => {
+      if (!confirm('Logout?')) return;
+      state.adminAuthenticated = false;
+      updateAdminUI();
+    });
+    
+    document.querySelectorAll('.admin-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+    
+    async function loadAdminSales() {
+      try {
+        const sales = await gsRun('getSales', {}) || [];
+        document.querySelector('#adminSalesTable tbody').innerHTML = sales.map(s => `
+          <tr>
+            <td><code>${escapeHtml(s.invoice_no)}</code></td>
+            <td>${new Date(s.created_at).toLocaleString()}</td>
+            <td>${s.item_count}</td>
+            <td><b>${money(s.grand_total)}</b></td>
+            <td>${escapeHtml(s.payment_method)}</td>
+            <td>
+              <button class="btn btn-sm btn-primary" onclick="adminEditSale(${s.id})">${t('edit')}</button>
+              <button class="btn btn-sm btn-danger" onclick="adminDeleteSale(${s.id})">${t('delete')}</button>
+            </td>
+          </tr>
+        `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;">${t('no_sales')}</td></tr>`;
+      } catch (e) {
+        logError('AdminSales', e.message, e.stack);
+      }
+    }
+    
+    window.adminEditSale = async function(id) {
+      try {
+        const s = await gsRun('getSaleById', id);
+        const products = await gsRun('getProducts');
+        const cartItems = s.items.map(it => ({
+          product_id: it.product_id, name: it.product_name, price: it.price, quantity: it.quantity,
+          maxStock: (products.find(p => p.id == it.product_id)?.stock || 0) + it.quantity
+        }));
+        
+        openModal('Edit ' + s.invoice_no, `
+          <div id="editCartItems"></div>
+          <button class="btn btn-sm btn-secondary" onclick="addEditCartItem()">+ ${t('add_product')}</button>
+          <hr style="margin:12px 0;border-color:var(--border)"/>
+          <div class="form-grid">
+            <div class="form-row"><label>${t('discount')}</label><input type="number" step="0.01" id="e_discount" value="${s.discount}"/></div>
+            <div class="form-row"><label>${t('tax')} (%)</label>
+              <div class="tax-input-wrap">
+                <input type="number" step="0.01" id="e_tax" value="${((s.tax / (s.total || 1)) * 100).toFixed(2)}"/>
+                <span class="tax-suffix">%</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-row"><label>${t('payment')}</label>
+              <select id="e_payment">
+                <option value="cash" ${s.payment_method === 'cash' ? 'selected' : ''}>Cash</option>
+                <option value="card" ${s.payment_method === 'card' ? 'selected' : ''}>Card</option>
+                <option value="mobile" ${s.payment_method === 'mobile' ? 'selected' : ''}>Mobile</option>
+              </select>
+            </div>
+            <div class="form-row"><label>${t('amount_paid')}</label><input type="number" step="0.01" id="e_paid" value="${s.amount_paid}"/></div>
+          </div>
+        `, async () => {
+          const items = [];
+          document.querySelectorAll('.edit-cart-row').forEach(row => {
+            items.push({
+              product_id: parseInt(row.dataset.pid),
+              quantity: parseInt(row.querySelector('.eq').value),
+              price: parseFloat(row.querySelector('.ep').value)
+            });
+          });
+          if (!items.length) return showToast(t('no_items'), 'warning');
+          try {
+            await gsRun('updateSale', id, {
+              items,
+              discount: parseFloat(document.getElementById('e_discount').value) || 0,
+              taxRate: parseFloat(document.getElementById('e_tax').value) || 0,
+              payment_method: document.getElementById('e_payment').value,
+              amount_paid: parseFloat(document.getElementById('e_paid').value) || 0
+            });
+            closeModal(); loadAdminSales();
+            showToast('✅ Updated', 'success');
+          } catch (e) {
+            logError('EditSale', e.message, e.stack);
+            showToast('Error: ' + e.message, 'error');
+          }
+        }, t('save'));
+        
+        window._editCartItems = cartItems;
+        window._allProducts = products;
+        renderEditCart();
+      } catch (e) {
+        logError('AdminEditSale', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    window.renderEditCart = function() {
+      document.getElementById('editCartItems').innerHTML = window._editCartItems.map((it, i) => `
+        <div class="edit-cart-row" data-pid="${it.product_id}" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:6px;">
+          <input value="${escapeHtml(it.name)}" disabled/>
+          <input type="number" class="eq" value="${it.quantity}" min="1"/>
+          <input type="number" class="ep" value="${it.price}" step="0.01"/>
+          <button class="btn btn-sm btn-danger" onclick="removeEditCartItem(${i})">✕</button>
+        </div>
+      `).join('');
+    };
+    
+    window.addEditCartItem = function() {
+      const pid = prompt('Enter product ID or barcode:');
+      if (!pid) return;
+      const p = window._allProducts.find(x => x.id == pid || x.barcode === pid);
+      if (!p) return showToast(t('product_not_found'), 'warning');
+      window._editCartItems.push({ product_id: p.id, name: p.name, price: p.selling_price, quantity: 1, maxStock: p.stock });
+      renderEditCart();
+    };
+    
+    window.removeEditCartItem = function(i) {
+      window._editCartItems.splice(i, 1);
+      renderEditCart();
+    };
+    
+    window.adminDeleteSale = async function(id) {
+      if (!confirm(t('confirm_delete_sale'))) return;
+      try {
+        await gsRun('deleteSale', id);
+        loadAdminSales();
+        showToast('✅ Sale deleted. Stock restored.', 'success');
+      } catch (e) {
+        logError('AdminDeleteSale', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    // QR Scanner (Admin)
+    document.getElementById('btnStartQRScan').addEventListener('click', async () => {
+      try {
+        state.adminQRScanner = new Html5Qrcode("qr-reader");
+        await state.adminQRScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 300, height: 300 } },
+          async (text) => {
+            try {
+              const product = await gsRun('getProductByBarcode', text);
+              const result = document.getElementById('qr-result');
+              if (product) {
+                result.innerHTML = `
+                  <div class="qr-product-name">✅ ${escapeHtml(product.name)}</div>
+                  <div class="qr-product-info">
+                    <b>${t('barcode')}:</b> ${escapeHtml(product.barcode)}<br/>
+                    <b>${t('price')}:</b> ${money(product.selling_price)}<br/>
+                    <b>${t('stock')}:</b> ${product.stock} ${escapeHtml(product.unit)}
+                  </div>
+                  <button class="btn btn-sm btn-primary" onclick="addToCart(${product.id}); document.querySelector('[data-view=pos]').click();">🛒 Add to Cart</button>
+                `;
+                result.classList.add('show');
+              } else {
+                result.innerHTML = `<div class="qr-product-name">❌ ${t('product_not_found')}</div>`;
+                result.classList.add('show');
+              }
+            } catch (err) {
+              logError('AdminQR', err.message, err.stack);
+            }
+          }, () => {}
+        );
+        document.getElementById('btnStartQRScan').style.display = 'none';
+        document.getElementById('btnStopQRScan').style.display = 'inline-block';
+      } catch (e) {
+        logError('QRScanner', e.message, e.stack);
+        showToast('Camera error: ' + e.message, 'error');
+      }
+    });
+    
+    document.getElementById('btnStopQRScan').addEventListener('click', async () => {
+      if (state.adminQRScanner) { try { await state.adminQRScanner.stop(); } catch (e) {} state.adminQRScanner = null; }
+      document.getElementById('btnStartQRScan').style.display = 'inline-block';
+      document.getElementById('btnStopQRScan').style.display = 'none';
+    });
+    
+    async function loadQRProductList() {
+      try {
+        const products = await gsRun('getProducts') || [];
+        document.getElementById('qrProductSelect').innerHTML = '<option value="">-- Select Product --</option>' +
+          products.map(p => `<option value="${p.id}" data-barcode="${escapeHtml(p.barcode || '')}" data-name="${escapeHtml(p.name)}" data-price="${p.selling_price}">${escapeHtml(p.name)} ${p.barcode ? '(' + escapeHtml(p.barcode) + ')' : ''}</option>`).join('');
+      } catch (e) {
+        logError('QRList', e.message, e.stack);
+      }
+    }
+    
+    document.getElementById('btnGenerateQR').addEventListener('click', () => {
+      const sel = document.getElementById('qrProductSelect');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return showToast('Select a product!', 'warning');
+      const barcode = opt.dataset.barcode;
+      const name = opt.dataset.name;
+      const price = opt.dataset.price;
+      const output = document.getElementById('qr-output');
+      
+      if (!barcode) {
+        output.innerHTML = '<p style="color:#c00;">❌ No barcode!</p>';
+        output.classList.add('show');
+        return;
+      }
+      output.innerHTML = '';
+      output.classList.add('show');
+      const container = document.createElement('div');
+      container.style.cssText = 'display:inline-block;padding:20px;background:white;border-radius:8px;text-align:center;';
+      output.appendChild(container);
+      const qrDiv = document.createElement('div');
+      qrDiv.id = 'qr-target-' + Date.now();
+      container.appendChild(qrDiv);
+      try {
+        new QRCode(qrDiv, { text: barcode, width: 200, height: 200, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+        const info = document.createElement('div');
+        info.style.cssText = 'margin-top:12px;color:#000;';
+        info.innerHTML = `<div style="font-size:16px;font-weight:bold;">${escapeHtml(name)}</div><div style="color:#333;font-size:13px;margin-top:4px;">Barcode: ${escapeHtml(barcode)}</div><div style="font-size:18px;font-weight:bold;margin-top:4px;">${CUR()}${Number(price).toFixed(2)}</div>`;
+        container.appendChild(info);
+        
+        // Download and Print buttons
+        const btnContainer = document.createElement('div');
+        btnContainer.style.cssText = 'margin-top:16px;display:flex;gap:10px;justify-content:center;';
+        btnContainer.innerHTML = `
+          <button class="btn btn-primary btn-sm" onclick="downloadQRCode('${escapeHtml(name)}', '${escapeHtml(barcode)}')">⬇ Download PNG</button>
+          <button class="btn btn-secondary btn-sm" onclick="printQRCode()">🖨 Print</button>
+        `;
+        container.appendChild(btnContainer);
+      } catch (e) {
+        logError('QRGen', e.message, e.stack);
+        output.innerHTML = '<p style="color:#c00;">❌ Error: ' + e.message + '</p>';
+      }
+    });
+    
+    // QR Download Function
+    window.downloadQRCode = function(name, barcode) {
+      const qrDiv = document.querySelector('#qr-output [id^="qr-target-"]');
+      if (!qrDiv) return showToast('QR not ready!', 'warning');
+      
+      const canvas = qrDiv.querySelector('canvas');
+      const img = qrDiv.querySelector('img');
+      
+      if (canvas) {
+        const dataUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = `QR_${name.replace(/\s+/g, '_')}_${barcode}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('✅ QR Downloaded!', 'success');
+      } else if (img) {
+        const a = document.createElement('a');
+        a.href = img.src;
+        a.download = `QR_${name.replace(/\s+/g, '_')}_${barcode}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('✅ QR Downloaded!', 'success');
+      } else {
+        showToast('❌ QR image not ready. Wait a moment.', 'error');
+      }
+    };
+    
+    // QR Print Function
+    window.printQRCode = function() {
+      const output = document.getElementById('qr-output');
+      const qrDiv = output.querySelector('[id^="qr-target-"]');
+      if (!qrDiv) return showToast('QR not ready!', 'warning');
+      
+      const canvas = qrDiv.querySelector('canvas');
+      const img = qrDiv.querySelector('img');
+      const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+      const info = output.querySelector('div[style*="margin-top:12px"]');
+      
+      const pw = window.open('', '_blank');
+      pw.document.write(`<!DOCTYPE html><html><head><title>Print QR</title>
+        <style>body{font-family:Arial;text-align:center;padding:20px;}.box{display:inline-block;border:2px solid #000;padding:20px;background:white;} @media print{.noprint{display:none;}}</style>
+        </head><body>
+        <div class="box">
+          <img src="${dataUrl}" style="width:200px;height:200px;">
+          ${info ? info.outerHTML : ''}
+        </div>
+        <div class="noprint" style="margin-top:20px;">
+          <button onclick="window.print()" style="padding:10px 20px;font-size:16px;margin:5px;">🖨 Print</button>
+          <button onclick="window.close()" style="padding:10px 20px;font-size:16px;margin:5px;">✕ Close</button>
+        </div>
+        <script>setTimeout(()=>window.print(),500);<\/script>
+        </body></html>`);
+      pw.document.close();
+    };
+    
+    // CSV Import
+    document.getElementById('adminImportProductsFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = (await file.text()).replace(/^\uFEFF/, '');
+        const rows = parseCSV(text);
+        if (rows.length < 2) return showToast('Empty CSV', 'warning');
+        const headers = rows[0].map(h => h.trim().toLowerCase());
+        const data = rows.slice(1).map(r => { const o = {}; headers.forEach((h, i) => o[h] = r[i]); return o; });
+        const r = await gsRun('importProductsCSV', data);
+        showToast(`✅ Imported: ${r.imported}, Updated: ${r.updated}`, 'success');
+        loadProducts();
+      } catch (err) {
+        logError('ImportCSV', err.message, err.stack);
+        showToast('❌ Import failed: ' + err.message, 'error');
+      }
+      e.target.value = '';
+    });
+    
+    function parseCSV(text) {
+      const rows = []; let row = [], cell = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQ) {
+          if (c === '"' && text[i+1] === '"') { cell += '"'; i++; }
+          else if (c === '"') inQ = false;
+          else cell += c;
+        } else {
+          if (c === '"') inQ = true;
+          else if (c === ',') { row.push(cell); cell = ''; }
+          else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+          else if (c !== '\r') cell += c;
+        }
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(r => r.length > 1 || r[0]);
+    }
+    
+    // ============================================
+    // LOW STOCK
+    // ============================================
+    async function loadLowStock() {
+      try {
+        const items = await gsRun('getLowStockProducts') || [];
+        document.querySelector('#lowStockTable tbody').innerHTML = items.map(p => `
+          <tr>
+            <td><code>${escapeHtml(p.barcode || '-')}</code></td>
+            <td>${escapeHtml(p.name)}</td>
+            <td>${escapeHtml(p.category_name || '-')}</td>
+            <td>${escapeHtml(p.vendor_name || '-')}</td>
+            <td style="color:var(--warning);font-weight:600">${p.stock}</td>
+            <td>${p.low_stock_threshold}</td>
+            <td><button class="btn btn-sm btn-primary" onclick="restock(${p.id})">Restock</button></td>
+          </tr>
+        `).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px;">${t('all_stock_ok')}</td></tr>`;
+      } catch (e) {
+        logError('LowStock', e.message, e.stack);
+      }
+    }
+    
+    window.restock = async function(id) {
+      const qty = prompt(t('enter_qty'));
+      if (!qty || isNaN(qty)) return;
+      try {
+        const p = state.products.find(x => x.id == id) || (await gsRun('getProducts')).find(x => x.id == id);
+        await gsRun('updateProduct', id, { ...p, stock: p.stock + parseInt(qty) });
+        loadLowStock();
+        showToast('✅ Restocked', 'success');
+      } catch (e) {
+        logError('Restock', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    // ============================================
+    // ORDERS
+    // ============================================
+    async function loadOrders() {
+      try {
+        const items = await gsRun('getLowStockProducts') || [];
+        document.getElementById('orderInfo').innerHTML = `<b>Total Items:</b> ${items.length} | <b>Generated:</b> ${new Date().toLocaleString()}`;
+        document.querySelector('#ordersTable tbody').innerHTML = items.map((p, i) => {
+          const qty = Math.max(p.low_stock_threshold * 2 - p.stock, p.low_stock_threshold);
+          return `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${escapeHtml(p.name)}</td>
+              <td><code>${escapeHtml(p.barcode || '-')}</code></td>
+              <td style="color:var(--warning);font-weight:600">${p.stock}</td>
+              <td>${p.low_stock_threshold}</td>
+              <td><input type="number" class="order-qty-input" data-id="${p.id}" value="${qty}" min="1" style="width:80px"/></td>
+              <td>${escapeHtml(p.vendor_name || '-')}</td>
+              <td>${escapeHtml(p.vendor_contact || '-')}</td>
+            </tr>
+          `;
+        }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">${t('no_low_stock')}</td></tr>`;
+        window._orderItems = items;
+      } catch (e) {
+        logError('Orders', e.message, e.stack);
+      }
+    }
+    
+    window.printOrderList = function() {
+      const items = window._orderItems || [];
+      const rows = [];
+      document.querySelectorAll('.order-qty-input').forEach(inp => {
+        const p = items.find(x => x.id == inp.dataset.id);
+        if (p) rows.push({ ...p, orderQty: parseInt(inp.value) || 0 });
+      });
+      const totalQty = rows.reduce((s, r) => s + r.orderQty, 0);
+      const area = document.getElementById('orderPrintArea');
+      area.className = 'print-area';
+      area.innerHTML = `
+        <div class="order-print">
+          <h2>${escapeHtml(state.settings.store_name)} - Purchase Order</h2>
+          <div class="meta">Generated: ${new Date().toLocaleString()} | Items: ${rows.length} | Total Qty: ${totalQty}</div>
+          <table>
+            <thead><tr><th>#</th><th>Product</th><th>Barcode</th><th>Stock</th><th>Order Qty</th><th>Vendor</th><th>Contact</th></tr></thead>
+            <tbody>${rows.map((r, i) => `<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.barcode||'-')}</td><td>${r.stock}</td><td><b>${r.orderQty}</b></td><td>${escapeHtml(r.vendor_name||'-')}</td><td>${escapeHtml(r.vendor_contact||'-')}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>`;
+      window.print();
+    };
+    
+    // ============================================
+    // BACKUP
+    // ============================================
+    function loadBackup() {
+      // Just renders the static view
+    }
+    
+    window.exportProductsCSV = async function() {
+      try {
+        const csv = await gsRun('exportProductsCSV');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'products_' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('✅ Exported', 'success');
+      } catch (e) {
+        logError('ExportProducts', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    window.exportSalesCSV = async function() {
+      try {
+        const csv = await gsRun('exportSalesCSV');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sales_' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('✅ Exported', 'success');
+      } catch (e) {
+        logError('ExportSales', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    window.openDatabase = async function() {
+      try {
+        const info = await gsRun('downloadDatabase');
+        window.open(info.url, '_blank');
+      } catch (e) {
+        logError('OpenDB', e.message, e.stack);
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
+    
+    // ============================================
+    // MODAL
+    // ============================================
+    let modalSaveHandler = null;
+    function openModal(title, bodyHtml, onSave, saveText) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalSave').textContent = saveText || t('save');
+      modalSaveHandler = onSave;
+      document.getElementById('modal').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+      modalSaveHandler = null;
+    }
+    window.closeModal = closeModal;
+    document.getElementById('modalSave').addEventListener('click', () => { if (modalSaveHandler) modalSaveHandler(); });
+    
+    // ============================================
+    // GLOBAL ERROR HANDLER
+    // ============================================
+    window.addEventListener('error', function(e) {
+      logError('Window', e.message + ' at ' + (e.filename || '') + ':' + (e.lineno || ''), e.error && e.error.stack);
+    });
+    
+    window.addEventListener('unhandledrejection', function(e) {
+      logError('Promise', e.reason && (e.reason.message || String(e.reason)), e.reason && e.reason.stack);
+    });
+    
+    // ============================================
+    // INIT
+    // ============================================
+    (async function init() {
+      try {
+        setupNavigation();
+        await loadSettingsFromServer();
+        await loadPOS();
+        showToast('✅ App loaded successfully', 'success', 2000);
+      } catch (e) {
+        logError('Init', e.message, e.stack);
+        showToast('❌ Init error: ' + e.message, 'error', 5000);
+      }
+    })();
+  </script>
+</body>
+</html>
